@@ -1,0 +1,187 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17263b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Tokyo Trip">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Tokyo Trip · January 2027</title>
+<style>
+:root{--navy:#17263b;--cream:#f7f3ea;--paper:#fffdf8;--red:#b64c43;--ink:#202a35;--muted:#68717b;--line:#e7dfd2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:var(--navy);color:white;padding:26px 20px 20px}
+header small{color:#d8dce2;letter-spacing:.12em;text-transform:uppercase}
+h1{font:700 29px/1.1 Georgia,serif;margin:8px 0}
+header p{margin:0;color:#e5e8ec}
+nav{display:flex;gap:8px;padding:12px 14px;background:#fff;position:sticky;top:0;z-index:3;border-bottom:1px solid var(--line);overflow:auto}
+nav button,.filter{border:1px solid var(--line);border-radius:99px;background:white;padding:9px 14px;white-space:nowrap;color:var(--ink)}
+nav button.active{background:var(--navy);color:white;border-color:var(--navy)}
+main{max-width:760px;margin:auto;padding:16px}
+section{display:none}
+section.active{display:block}
+.intro{color:var(--muted);margin:4px 0 16px}
+.day,.panel,.store{background:var(--paper);border:1px solid var(--line);border-radius:15px;padding:15px;margin:0 0 12px}
+.date{font-weight:700;color:var(--red);font-size:13px;letter-spacing:.07em;text-transform:uppercase}
+h2{font:700 23px Georgia,serif;margin:5px 0 12px}
+h3{margin:4px 0 5px;font-size:17px}
+.event{border-left:3px solid var(--red);padding:3px 0 5px 12px;margin:12px 0}
+.event p,.store p{margin:3px 0;color:var(--muted);font-size:14px}
+a{color:var(--red);font-weight:600;text-decoration:none}
+.pill{display:inline-block;background:#f1e8dc;border-radius:99px;padding:3px 8px;font-size:12px;margin:3px 4px 0 0}
+input,textarea,select{font:inherit;width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;background:white}
+textarea{min-height:125px;resize:vertical}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.tools input{flex:1;min-width:170px}
+.btn{border:0;border-radius:10px;padding:10px 13px;background:var(--navy);color:white;font-weight:600}
+.quiet{font-size:13px;color:var(--muted)}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
+.store label{display:flex;gap:10px;align-items:flex-start}
+.store label input{width:auto;margin-top:5px}
+</style>
+</head>
+<body>
+<header>
+<small>January 16–23, 2027 · Japan</small>
+<h1>Tokyo Trip</h1>
+<p>Your itinerary, neighborhood guide & shopping list.</p>
+</header>
+<nav>
+<button class="active" data-tab="itinerary">Itinerary</button>
+<button data-tab="places">Places & shops</button>
+<button data-tab="notes">Notes</button>
+</nav>
+<main>
+<section id="itinerary" class="active">
+<p class="intro">Your Tokyo plans, organized by day.</p>
+<div id="days"></div>
+</section>
+<section id="places">
+<h2>Places & shopping</h2>
+<p class="intro">Search your saved stores and check them off as you visit.</p>
+<div class="tools">
+<input id="search" placeholder="Search stores or neighborhoods">
+<select id="kind">
+<option value="all">All categories</option>
+<option>Watch</option>
+<option>Clothing</option>
+<option>Vintage</option>
+</select>
+</div>
+<div id="stores"></div>
+</section>
+<section id="notes">
+<h2>Trip notes</h2>
+<p class="intro">Your notes and checklists are saved on this iPhone.</p>
+<textarea id="notesText" placeholder="Reservations, addresses, ideas, reminders…"></textarea>
+<p class="quiet" id="saveStatus">Saved on this device.</p>
+<button class="btn" id="export">Export backup</button>
+<button class="btn" id="importBtn">Import backup</button>
+<input type="file" id="importFile" accept="application/json" hidden>
+</section>
+</main>
+<footer>Tokyo Trip · Personal travel planner</footer>
+<script src="data.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const maps=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
+
+const days=[
+['Sat · Jan 16','Arrival & Shibuya','Mandarin Oriental Tokyo','3:20 PM · Arrive in Tokyo; check in and keep the afternoon flexible.','8:00 PM · Dinner at Narukiyo, Shibuya.'],
+['Sun · Jan 17','Harajuku, Omotesando & Shibuya','Mandarin Oriental Tokyo','9:00 AM–1:00 PM · Guided tour of Meiji Jingu, Harajuku, Omotesando and Shibuya.','8:00 PM · The Pizza Bar on 38th, Mandarin Oriental Tokyo.'],
+['Mon · Jan 18','Toyosu, Tsukiji & Ginza','Mandarin Oriental Tokyo','5:30–9:00 AM · Toyosu tuna auction / fish market tour and sushi class.','6:00–8:00 PM · Deep sake tasting and bar hopping. Sake tasting is paid; bar-hopping expenses are yours.'],
+['Tue · Jan 19','Flexible Tokyo day','Mandarin Oriental Tokyo','Explore Shinjuku and consider swapping in eastern Tokyo sightseeing.','Keep the day flexible for shopping, food and wandering.'],
+['Wed · Jan 20','Daikanyama & Sangenjaya','HOSHINOYA Tokyo','Check out and move to HOSHINOYA Tokyo. Explore Daikanyama / Nakameguro.','7:00–10:00 PM · Sangenjaya nightlife tour.'],
+['Thu · Jan 21','Ryogoku & sumo','HOSHINOYA Tokyo','3:30–6:00 PM · Grand Sumo Tournament at Ryogoku Kokugikan.','Leave time for the surrounding area and dinner.'],
+['Fri · Jan 22','Nakano, Koenji & Shimokitazawa','HOSHINOYA Tokyo','Flexible shopping day. Prioritize Shimokitazawa vintage shopping; consider Nakano and Koenji.','Keep the evening open.'],
+['Sat · Jan 23','Departure','HOSHINOYA Tokyo','Pack and enjoy a final morning in Tokyo.','Joey: ANA NH8 from Narita. Matt: Delta DL8 from Haneda. Arrange separate airport transfers.']
+];
+
+$('#days').innerHTML=days.map(d=>`
+<article class="day">
+<div class="date">${d[0]}</div>
+<h2>${d[1]}</h2>
+<div class="quiet">${d[2]}</div>
+<div class="event"><h3>Plan</h3><p>${d[3]}</p><p>${d[4]}</p></div>
+<a target="_blank" rel="noopener" href="${maps(d[1]+' Tokyo')}">Open area in Google Maps ↗</a>
+</article>`).join('');
+
+const stores=window.TOKYO_STORES||[];
+
+function renderStores(){
+const q=$('#search').value.toLowerCase();
+const k=$('#kind').value;
+$('#stores').innerHTML=stores.filter(s=>
+(k==='all'||s.type===k)&&
+(`${s.name} ${s.area} ${s.type}`).toLowerCase().includes(q)
+).map(s=>{
+const id='visited:'+s.name;
+return `<article class="store">
+<label>
+<input type="checkbox" data-visited="${encodeURIComponent(id)}">
+<span><strong>${s.name}</strong>
+<p>${s.area} · ${s.type}</p>
+<a target="_blank" rel="noopener" href="${maps(s.name+' '+s.area+' Tokyo')}">Find on Google Maps ↗</a>
+</span>
+</label></article>`;
+}).join('')||'<p class="quiet">No matching stores.</p>';
+
+document.querySelectorAll('[data-visited]').forEach(c=>{
+const key=decodeURIComponent(c.dataset.visited);
+c.checked=localStorage.getItem(key)==='1';
+c.onchange=()=>localStorage.setItem(key,c.checked?'1':'0');
+});
+}
+
+$('#search').addEventListener('input',renderStores);
+$('#kind').addEventListener('change',renderStores);
+renderStores();
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+document.querySelectorAll('nav button,main section').forEach(x=>x.classList.remove('active'));
+b.classList.add('active');
+$('#'+b.dataset.tab).classList.add('active');
+});
+
+$('#notesText').value=localStorage.getItem('tokyo-notes')||'';
+$('#notesText').oninput=()=>{
+localStorage.setItem('tokyo-notes',$('#notesText').value);
+$('#saveStatus').textContent='Saved on this device.';
+};
+
+$('#export').onclick=()=>{
+const data={
+notes:$('#notesText').value,
+visited:Object.keys(localStorage).filter(k=>k.startsWith('visited:')).map(k=>[k,localStorage.getItem(k)])
+};
+const a=document.createElement('a');
+a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+a.download='tokyo-trip-backup.json';
+a.click();
+URL.revokeObjectURL(a.href);
+};
+
+$('#importBtn').onclick=()=>$('#importFile').click();
+$('#importFile').onchange=async e=>{
+try{
+const d=JSON.parse(await e.target.files[0].text());
+if(d.notes!==undefined){
+localStorage.setItem('tokyo-notes',d.notes);
+$('#notesText').value=d.notes;
+}
+for(const [k,v] of d.visited||[])localStorage.setItem(k,v);
+renderStores();
+alert('Backup imported.');
+}catch{alert('Could not read that backup file.');}
+};
+
+if('serviceWorker'in navigator){
+window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
