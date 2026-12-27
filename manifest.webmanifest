@@ -1,0 +1,10 @@
+
+{
+  "name": "Tokyo Trip January 2027",
+  "short_name": "Tokyo Trip",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f7f3ea",
+  "theme_color": "#17263b",
+  "icons": []
+}
