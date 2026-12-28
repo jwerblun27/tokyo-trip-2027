@@ -11,6 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <title>Tokyo Trip · January 2027</title>
+
 <style>
 :root{--navy:#17263b;--cream:#f7f3ea;--paper:#fffdf8;--red:#b64c43;--ink:#202a35;--muted:#68717b;--line:#e7dfd2}
 *{box-sizing:border-box}
@@ -54,6 +55,7 @@ textarea{min-height:125px;resize:vertical}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
 </style>
 </head>
+
 <body>
 <header>
 <small>January 16–23, 2027 · Japan</small>
@@ -105,33 +107,20 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
 <p class="quiet" id="mapStatus">Select a few shops to get started.</p>
 </div>
 <div id="tokyoMap" class="mapbox"></div>
-<p class="quiet">Map data © OpenStreetMap contributors. Shop locations are looked up when selected; check the shop name and location before relying on a pin.</p>
+<p class="quiet">English-friendly map by CARTO. Map data © OpenStreetMap contributors and CARTO. Shop locations are looked up when selected; check the shop name and location before relying on a pin.</p>
 </section>
 
 <section id="contacts">
 <h2>Trip contacts</h2>
 <p class="intro">Names and activity details only. No phone numbers or email addresses are stored in this public app.</p>
-<div class="panel contact">
-<div><strong>Taz Yamada</strong><p>Trip coordinator · General trip support</p></div>
-</div>
-<div class="panel contact">
-<div><strong>Julia Maeda</strong><p>Trip support</p></div>
-</div>
-<div class="panel contact">
-<div><strong>Yuko Kutami</strong><p>Trip support</p></div>
-</div>
-<div class="panel contact">
-<div><strong>Nir Turk</strong><p>January 17 · Private guide</p></div>
-</div>
-<div class="panel contact">
-<div><strong>Sara</strong><p>January 18 · Toyosu fish market and sushi tour guide</p></div>
-</div>
-<div class="panel contact">
-<div><strong>Nic Coldicott</strong><p>January 18 · Deep sake tasting and bar-hopping experience</p></div>
-</div>
-<div class="panel contact">
-<div><strong>Seigo Maeda</strong><p>January 21 · Grand Sumo Tournament guide</p></div>
-</div>
+
+<div class="panel contact"><div><strong>Taz Yamada</strong><p>Trip coordinator · General trip support</p></div></div>
+<div class="panel contact"><div><strong>Julia Maeda</strong><p>Trip support</p></div></div>
+<div class="panel contact"><div><strong>Yuko Kutami</strong><p>Trip support</p></div></div>
+<div class="panel contact"><div><strong>Nir Turk</strong><p>January 17 · Private guide</p></div></div>
+<div class="panel contact"><div><strong>Sara</strong><p>January 18 · Toyosu fish market and sushi tour guide</p></div></div>
+<div class="panel contact"><div><strong>Nic Coldicott</strong><p>January 18 · Deep sake tasting and bar-hopping experience</p></div></div>
+<div class="panel contact"><div><strong>Seigo Maeda</strong><p>January 21 · Grand Sumo Tournament guide</p></div></div>
 </section>
 
 <section id="notes">
@@ -144,10 +133,12 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
 <input type="file" id="importFile" accept="application/json" hidden>
 </section>
 </main>
+
 <footer>Tokyo Trip · Personal travel planner</footer>
 
 <script src="data.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
 <script>
 const $=s=>document.querySelector(s);
 const maps=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
@@ -212,11 +203,13 @@ ${d.events.map(e=>`<p>${esc(e)}</p>`).join('')}
 </article>`).join('');
 
 const stores=window.TOKYO_STORES||[];
+
 function visitedKey(s){return 'visited:'+s.name+'|'+s.area;}
 
 function renderStores(){
 const q=$('#search').value.toLowerCase();
 const k=$('#kind').value;
+
 $('#stores').innerHTML=stores.filter(s=>
 (k==='all'||s.type===k)&&
 (`${s.name} ${s.area} ${s.type}`).toLowerCase().includes(q)
@@ -236,6 +229,7 @@ c.checked=localStorage.getItem(c.dataset.visited)==='1';
 c.onchange=()=>localStorage.setItem(c.dataset.visited,c.checked?'1':'0');
 });
 }
+
 $('#search').addEventListener('input',renderStores);
 $('#kind').addEventListener('change',renderStores);
 renderStores();
@@ -252,26 +246,33 @@ let markers=[];
 let selected=new Set();
 
 function initMap(){
-if(!window.L){$('#mapStatus').textContent='The map library could not load. Check your internet connection and refresh.';return;}
+if(!window.L){
+$('#mapStatus').textContent='The map library could not load. Check your internet connection and refresh.';
+return;
+}
 if(map)return;
+
 map=L.map('tokyoMap').setView([35.6812,139.7671],12);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
-maxZoom:19,
-attribution:'&copy; OpenStreetMap contributors'
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{
+maxZoom:20,
+attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
 }).addTo(map);
 }
 
 function renderMapChoices(){
 const q=$('#mapSearch').value.toLowerCase();
+
 $('#mapChoices').innerHTML=stores.filter(s=>
 (`${s.name} ${s.area} ${s.type}`).toLowerCase().includes(q)
-).map((s,i)=>{
+).map(s=>{
 const key=visitedKey(s);
 return `<label class="map-selection">
 <input type="checkbox" data-map-key="${esc(key)}" ${selected.has(key)?'checked':''}>
 <span><strong>${esc(s.name)}</strong><br><span class="quiet">${esc(s.area)} · ${esc(s.type)}</span></span>
 </label>`;
 }).join('');
+
 document.querySelectorAll('[data-map-key]').forEach(c=>{
 c.onchange=()=>{
 if(c.checked)selected.add(c.dataset.mapKey);
@@ -279,6 +280,7 @@ else selected.delete(c.dataset.mapKey);
 };
 });
 }
+
 $('#mapSearch').addEventListener('input',renderMapChoices);
 renderMapChoices();
 
@@ -286,10 +288,14 @@ async function locateShop(s){
 const query=`${s.name}, ${s.area}, Tokyo, Japan`;
 const url='https://photon.komoot.io/api/?limit=1&q='+encodeURIComponent(query);
 const response=await fetch(url);
+
 if(!response.ok)throw new Error('Location lookup failed');
+
 const data=await response.json();
 const f=data.features&&data.features[0];
+
 if(!f)return null;
+
 return {
 lat:f.geometry.coordinates[1],
 lon:f.geometry.coordinates[0],
@@ -300,26 +306,40 @@ label:[f.properties.name,f.properties.street,f.properties.city].filter(Boolean).
 $('#showMap').onclick=async()=>{
 initMap();
 if(!map)return;
+
 markers.forEach(m=>map.removeLayer(m));
 markers=[];
+
 const chosen=stores.filter(s=>selected.has(visitedKey(s)));
-if(!chosen.length){$('#mapStatus').textContent='Select at least one shop first.';return;}
+
+if(!chosen.length){
+$('#mapStatus').textContent='Select at least one shop first.';
+return;
+}
+
 $('#mapStatus').textContent='Finding selected shops…';
+
 const bounds=[];
 let found=0;
+
 for(const s of chosen){
 try{
 const p=await locateShop(s);
+
 if(p){
 const marker=L.marker([p.lat,p.lon]).addTo(map);
+
 marker.bindPopup(`<strong>${esc(s.name)}</strong><br>${esc(s.area)}<br><a target="_blank" rel="noopener" href="${maps(s.name+' '+s.area+' Tokyo Japan')}">Open directions</a><br><small>Map match: ${esc(p.label||'Location result')}</small>`);
+
 markers.push(marker);
 bounds.push([p.lat,p.lon]);
 found++;
 }
 }catch(e){}
+
 await new Promise(resolve=>setTimeout(resolve,1100));
 }
+
 if(bounds.length){
 map.fitBounds(bounds,{padding:[30,30],maxZoom:15});
 $('#mapStatus').textContent=`Showing ${found} of ${chosen.length} selected shops. Check each pin's match before travelling.`;
@@ -337,6 +357,7 @@ $('#mapStatus').textContent='Selection cleared.';
 };
 
 $('#notesText').value=localStorage.getItem('tokyo-notes')||'';
+
 $('#notesText').oninput=()=>{
 localStorage.setItem('tokyo-notes',$('#notesText').value);
 $('#saveStatus').textContent='Saved on this device.';
@@ -347,6 +368,7 @@ const data={
 notes:$('#notesText').value,
 visited:Object.keys(localStorage).filter(k=>k.startsWith('visited:')).map(k=>[k,localStorage.getItem(k)])
 };
+
 const a=document.createElement('a');
 a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
 a.download='tokyo-trip-backup.json';
@@ -355,17 +377,23 @@ URL.revokeObjectURL(a.href);
 };
 
 $('#importBtn').onclick=()=>$('#importFile').click();
+
 $('#importFile').onchange=async e=>{
 try{
 const d=JSON.parse(await e.target.files[0].text());
+
 if(d.notes!==undefined){
 localStorage.setItem('tokyo-notes',d.notes);
 $('#notesText').value=d.notes;
 }
+
 for(const [k,v] of d.visited||[])localStorage.setItem(k,v);
+
 renderStores();
 alert('Backup imported.');
-}catch{alert('Could not read that backup file.');}
+}catch{
+alert('Could not read that backup file.');
+}
 };
 
 if('serviceWorker'in navigator){
