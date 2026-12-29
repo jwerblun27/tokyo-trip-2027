@@ -41,6 +41,7 @@ textarea{min-height:125px;resize:vertical}
 .tools input{flex:1;min-width:150px}
 .btn{border:0;border-radius:10px;padding:10px 13px;background:var(--navy);color:white;font-weight:600}
 .btn.secondary{background:#eee8de;color:var(--ink)}
+.btn:disabled{opacity:.5}
 .quiet{font-size:13px;color:var(--muted)}
 .contact{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .contact p{margin:3px 0;color:var(--muted);font-size:13px}
@@ -52,6 +53,8 @@ textarea{min-height:125px;resize:vertical}
 .map-selection input{width:auto;margin-top:4px}
 .map-selection span{font-size:14px}
 #mapStatus{margin:10px 0}
+.export-links{margin-top:12px}
+.export-links a{display:block;padding:10px 0;border-bottom:1px solid var(--line)}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
 </style>
 </head>
@@ -95,17 +98,42 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
 <section id="mapSection">
 <h2>Your Tokyo map</h2>
 <p class="intro">Choose shops from your directory and put them together on an interactive map.</p>
+
 <div class="panel">
 <div class="tools">
 <input id="mapSearch" placeholder="Find a shop or neighborhood">
 </div>
+
 <div id="mapChoices"></div>
+
 <div class="tools">
 <button class="btn" id="showMap">Show selected shops on map</button>
 <button class="btn secondary" id="clearMap">Clear selection</button>
 </div>
+
 <p class="quiet" id="mapStatus">Select a few shops to get started.</p>
+
+<hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+
+<h3>Export your selected pins</h3>
+<p class="quiet">Send your selected shops to your preferred map app.</p>
+
+<div class="tools">
+<button class="btn" id="exportKml">Download Google Maps pins</button>
+<button class="btn secondary" id="makeAppleLinks">Create Apple Maps pins</button>
 </div>
+
+<p class="quiet" id="exportStatus"></p>
+<div id="appleLinks" class="export-links"></div>
+
+<div class="callout">
+<strong>Google Maps instructions</strong><br>
+After downloading your KML file, open
+<a href="https://mymaps.google.com/" target="_blank" rel="noopener">Google My Maps</a>,
+create a map, and choose Import to upload the file. Your selected shops will appear as individual pins. You can then view the saved map in Google Maps.
+</div>
+</div>
+
 <div id="tokyoMap" class="mapbox"></div>
 <p class="quiet">Map provided by Esri. Map data includes Esri, HERE, Garmin, USGS, Esri Japan, and other contributors. Shop locations are looked up when selected; check each pin before travelling.</p>
 </section>
@@ -141,6 +169,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
 <script>
 const $=s=>document.querySelector(s);
 const maps=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
+const appleMaps=q=>'https://maps.apple.com/?q='+encodeURIComponent(q);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 const days=[
@@ -305,6 +334,10 @@ label:[f.properties.name,f.properties.street,f.properties.city].filter(Boolean).
 };
 }
 
+function selectedStores(){
+return stores.filter(s=>selected.has(visitedKey(s)));
+}
+
 $('#showMap').onclick=async()=>{
 initMap();
 if(!map)return;
@@ -312,7 +345,7 @@ if(!map)return;
 markers.forEach(m=>map.removeLayer(m));
 markers=[];
 
-const chosen=stores.filter(s=>selected.has(visitedKey(s)));
+const chosen=selectedStores();
 
 if(!chosen.length){
 $('#mapStatus').textContent='Select at least one shop first.';
@@ -356,6 +389,98 @@ renderMapChoices();
 markers.forEach(m=>map&&map.removeLayer(m));
 markers=[];
 $('#mapStatus').textContent='Selection cleared.';
+$('#exportStatus').textContent='';
+$('#appleLinks').innerHTML='';
+};
+
+function xmlEscape(value){
+return String(value).replace(/[<>&"']/g,c=>({
+'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'
+}[c]));
+}
+
+$('#exportKml').onclick=async()=>{
+const chosen=selectedStores();
+
+if(!chosen.length){
+$('#exportStatus').textContent='Select at least one shop first.';
+return;
+}
+
+const button=$('#exportKml');
+button.disabled=true;
+button.textContent='Preparing pins…';
+$('#exportStatus').textContent='Looking up your selected shop locations. This may take a little while…';
+
+const placemarks=[];
+let failed=0;
+
+for(const s of chosen){
+try{
+const p=await locateShop(s);
+
+if(p){
+placemarks.push(`
+<Placemark>
+<name>${xmlEscape(s.name)}</name>
+<description>${xmlEscape(s.area+' · '+s.type)}</description>
+<Point><coordinates>${p.lon},${p.lat},0</coordinates></Point>
+</Placemark>`);
+}else{
+failed++;
+}
+}catch(e){
+failed++;
+}
+
+await new Promise(resolve=>setTimeout(resolve,1100));
+}
+
+button.disabled=false;
+button.textContent='Download Google Maps pins';
+
+if(!placemarks.length){
+$('#exportStatus').textContent='We could not find locations for these shops. Try again or select different shops.';
+return;
+}
+
+const kml=`<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+<Document>
+<name>Tokyo Trip Selected Shops</name>
+<description>Selected shopping locations for Tokyo Trip January 2027</description>
+${placemarks.join('\n')}
+</Document>
+</kml>`;
+
+const blob=new Blob([kml],{type:'application/vnd.google-earth.kml+xml'});
+const url=URL.createObjectURL(blob);
+const a=document.createElement('a');
+a.href=url;
+a.download='tokyo-trip-selected-pins.kml';
+document.body.appendChild(a);
+a.click();
+a.remove();
+setTimeout(()=>URL.revokeObjectURL(url),3000);
+
+$('#exportStatus').textContent=`Your KML file is ready with ${placemarks.length} pins.${failed?' '+failed+' locations could not be found.':''} Import it into Google My Maps.`;
+};
+
+$('#makeAppleLinks').onclick=()=>{
+const chosen=selectedStores();
+
+if(!chosen.length){
+$('#exportStatus').textContent='Select at least one shop first.';
+$('#appleLinks').innerHTML='';
+return;
+}
+
+$('#exportStatus').textContent=`Created ${chosen.length} individual Apple Maps links. Tap a shop below to open its location.`;
+
+$('#appleLinks').innerHTML=chosen.map(s=>{
+const query=s.name+' '+s.area+' Tokyo Japan';
+return `<a href="${appleMaps(query)}" target="_blank" rel="noopener">${esc(s.name)} · ${esc(s.area)} ↗</a>`;
+}).join('');
 };
 
 $('#notesText').value=localStorage.getItem('tokyo-notes')||'';
