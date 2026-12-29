@@ -107,13 +107,12 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
 <p class="quiet" id="mapStatus">Select a few shops to get started.</p>
 </div>
 <div id="tokyoMap" class="mapbox"></div>
-<p class="quiet">English-friendly map by CARTO. Map data © OpenStreetMap contributors and CARTO. Shop locations are looked up when selected; check the shop name and location before relying on a pin.</p>
+<p class="quiet">Map provided by Esri. Map data includes Esri, HERE, Garmin, USGS, Esri Japan, and other contributors. Shop locations are looked up when selected; check each pin before travelling.</p>
 </section>
 
 <section id="contacts">
 <h2>Trip contacts</h2>
 <p class="intro">Names and activity details only. No phone numbers or email addresses are stored in this public app.</p>
-
 <div class="panel contact"><div><strong>Taz Yamada</strong><p>Trip coordinator · General trip support</p></div></div>
 <div class="panel contact"><div><strong>Julia Maeda</strong><p>Trip support</p></div></div>
 <div class="panel contact"><div><strong>Yuko Kutami</strong><p>Trip support</p></div></div>
@@ -254,10 +253,13 @@ if(map)return;
 
 map=L.map('tokyoMap').setView([35.6812,139.7671],12);
 
-L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{
-maxZoom:20,
-attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-}).addTo(map);
+L.tileLayer(
+'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+{
+maxZoom:19,
+attribution:'Tiles &copy; Esri — Sources: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, and the GIS User Community'
+}
+).addTo(map);
 }
 
 function renderMapChoices(){
