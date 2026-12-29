@@ -54,7 +54,7 @@ textarea{min-height:125px;resize:vertical}
 .map-selection span{font-size:14px}
 #mapStatus{margin:10px 0}
 .export-links{margin-top:12px}
-.export-links a{display:block;padding:10px 0;border-bottom:1px solid var(--line)}
+.export-links a{display:block;padding:11px 0;border-bottom:1px solid var(--line)}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
 </style>
 </head>
@@ -115,22 +115,19 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
 
 <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
 
-<h3>Export your selected pins</h3>
-<p class="quiet">Send your selected shops to your preferred map app.</p>
+<h3>Open selected shops in Apple Maps</h3>
+<p class="quiet">Create individual Apple Maps pins for the shops you've selected.</p>
 
 <div class="tools">
-<button class="btn" id="exportKml">Download Google Maps pins</button>
-<button class="btn secondary" id="makeAppleLinks">Create Apple Maps pins</button>
+<button class="btn" id="makeAppleLinks">Create Apple Maps pins</button>
 </div>
 
 <p class="quiet" id="exportStatus"></p>
 <div id="appleLinks" class="export-links"></div>
 
 <div class="callout">
-<strong>Google Maps instructions</strong><br>
-After downloading your KML file, open
-<a href="https://mymaps.google.com/" target="_blank" rel="noopener">Google My Maps</a>,
-create a map, and choose Import to upload the file. Your selected shops will appear as individual pins. You can then view the saved map in Google Maps.
+<strong>How it works</strong><br>
+Each link opens Apple Maps at the coordinates found for that shop. Tap a shop below to open its location. Please verify the storefront before travelling, as automatic location searches can occasionally return an approximate match.
 </div>
 </div>
 
@@ -168,8 +165,8 @@ create a map, and choose Import to upload the file. Your selected shops will app
 
 <script>
 const $=s=>document.querySelector(s);
-const maps=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
-const appleMaps=q=>'https://maps.apple.com/?q='+encodeURIComponent(q);
+const appleMaps=(name,lat,lon)=>
+'https://maps.apple.com/?ll='+encodeURIComponent(lat+','+lon)+'&q='+encodeURIComponent(name)+'&z=18';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 const days=[
@@ -227,7 +224,7 @@ ${d.important?`<div class="callout"><strong>Important meeting details</strong><b
 <div class="event">
 ${d.events.map(e=>`<p>${esc(e)}</p>`).join('')}
 </div>
-<a target="_blank" rel="noopener" href="${maps(d.title+' Tokyo')}">Open area in Google Maps ↗</a>
+<a target="_blank" rel="noopener" href="${appleMaps(d.title+' Tokyo')}">Open area in Apple Maps ↗</a>
 </article>`).join('');
 
 const stores=window.TOKYO_STORES||[];
@@ -247,7 +244,7 @@ $('#stores').innerHTML=stores.filter(s=>
 <input type="checkbox" data-visited="${esc(visitedKey(s))}">
 <span><strong>${esc(s.name)}</strong>
 <p>${esc(s.area)} · ${esc(s.type)}</p>
-<a target="_blank" rel="noopener" href="${maps(s.name+' '+s.area+' Tokyo Japan')}">Find on Google Maps ↗</a>
+<a target="_blank" rel="noopener" href="${appleMaps(s.name+' '+s.area+' Tokyo Japan')}">Find on Apple Maps ↗</a>
 </span>
 </label>
 </article>`).join('')||'<p class="quiet">No matching stores.</p>';
@@ -286,7 +283,7 @@ L.tileLayer(
 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
 {
 maxZoom:19,
-attribution:'Tiles &copy; Esri — Sources: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, and the GIS User Community'
+attribution:'Tiles &copy; Esri — Sources: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), NGCC, and the GIS User Community'
 }
 ).addTo(map);
 }
@@ -317,13 +314,44 @@ renderMapChoices();
 
 async function locateShop(s){
 const query=`${s.name}, ${s.area}, Tokyo, Japan`;
-const url='https://photon.komoot.io/api/?limit=1&q='+encodeURIComponent(query);
+const url='https://photon.komoot.io/api/?limit=5&q='+encodeURIComponent(query);
 const response=await fetch(url);
 
 if(!response.ok)throw new Error('Location lookup failed');
 
 const data=await response.json();
-const f=data.features&&data.features[0];
+const features=data.features||[];
+
+if(!features.length)return null;
+
+// Prefer a result whose name matches the actual shop.
+// Do not use a generic neighborhood result as a storefront pin.
+const normalize=v=>String(v||'')
+.toLowerCase()
+.replace(/[^a-z0-9]/g,'');
+
+const wanted=normalize(s.name);
+
+let f=features.find(feature=>{
+const resultName=normalize(feature.properties.name);
+return resultName&&(
+resultName===wanted||
+resultName.includes(wanted)||
+wanted.includes(resultName)
+);
+});
+
+// Some listings contain extra words, so also check meaningful name parts.
+if(!f){
+const words=String(s.name).toLowerCase()
+.split(/[\s&/()-]+/)
+.filter(w=>w.length>=4);
+
+f=features.find(feature=>{
+const resultName=normalize(feature.properties.name);
+return resultName&&words.some(w=>resultName.includes(normalize(w)));
+});
+}
 
 if(!f)return null;
 
@@ -364,7 +392,7 @@ const p=await locateShop(s);
 if(p){
 const marker=L.marker([p.lat,p.lon]).addTo(map);
 
-marker.bindPopup(`<strong>${esc(s.name)}</strong><br>${esc(s.area)}<br><a target="_blank" rel="noopener" href="${maps(s.name+' '+s.area+' Tokyo Japan')}">Open directions</a><br><small>Map match: ${esc(p.label||'Location result')}</small>`);
+marker.bindPopup(`<strong>${esc(s.name)}</strong><br>${esc(s.area)}<br><a target="_blank" rel="noopener" href="${appleMaps(s.name,p.lat,p.lon)}">Open in Apple Maps</a><br><small>Location match: ${esc(p.label||'Location result')}</small>`);
 
 markers.push(marker);
 bounds.push([p.lat,p.lon]);
@@ -379,7 +407,7 @@ if(bounds.length){
 map.fitBounds(bounds,{padding:[30,30],maxZoom:15});
 $('#mapStatus').textContent=`Showing ${found} of ${chosen.length} selected shops. Check each pin's match before travelling.`;
 }else{
-$('#mapStatus').textContent='No shop locations were found. Try a different selection or use the Google Maps search links in Shops.';
+$('#mapStatus').textContent='No matching storefront locations were found. Try a different selection or use the individual shop links.';
 }
 };
 
@@ -393,26 +421,22 @@ $('#exportStatus').textContent='';
 $('#appleLinks').innerHTML='';
 };
 
-function xmlEscape(value){
-return String(value).replace(/[<>&"']/g,c=>({
-'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'
-}[c]));
-}
-
-$('#exportKml').onclick=async()=>{
+$('#makeAppleLinks').onclick=async()=>{
 const chosen=selectedStores();
 
 if(!chosen.length){
 $('#exportStatus').textContent='Select at least one shop first.';
+$('#appleLinks').innerHTML='';
 return;
 }
 
-const button=$('#exportKml');
+const button=$('#makeAppleLinks');
 button.disabled=true;
-button.textContent='Preparing pins…';
-$('#exportStatus').textContent='Looking up your selected shop locations. This may take a little while…';
+button.textContent='Finding storefronts…';
+$('#exportStatus').textContent='Looking up shop locations. This may take a little while…';
+$('#appleLinks').innerHTML='';
 
-const placemarks=[];
+const links=[];
 let failed=0;
 
 for(const s of chosen){
@@ -420,12 +444,13 @@ try{
 const p=await locateShop(s);
 
 if(p){
-placemarks.push(`
-<Placemark>
-<name>${xmlEscape(s.name)}</name>
-<description>${xmlEscape(s.area+' · '+s.type)}</description>
-<Point><coordinates>${p.lon},${p.lat},0</coordinates></Point>
-</Placemark>`);
+const url=appleMaps(s.name,p.lat,p.lon);
+links.push(
+`<a href="${url}" target="_blank" rel="noopener">
+<strong>${esc(s.name)}</strong><br>
+<span class="quiet">${esc(s.area)} · Location match: ${esc(p.label||'Store listing')}</span>
+</a>`
+);
 }else{
 failed++;
 }
@@ -437,50 +462,14 @@ await new Promise(resolve=>setTimeout(resolve,1100));
 }
 
 button.disabled=false;
-button.textContent='Download Google Maps pins';
+button.textContent='Create Apple Maps pins';
 
-if(!placemarks.length){
-$('#exportStatus').textContent='We could not find locations for these shops. Try again or select different shops.';
-return;
-}
+$('#appleLinks').innerHTML=links.join('');
 
-const kml=`<?xml version="1.0" encoding="UTF-8"?>
-<kml xmlns="http://www.opengis.net/kml/2.2">
-<Document>
-<name>Tokyo Trip Selected Shops</name>
-<description>Selected shopping locations for Tokyo Trip January 2027</description>
-${placemarks.join('\n')}
-</Document>
-</kml>`;
-
-const blob=new Blob([kml],{type:'application/vnd.google-earth.kml+xml'});
-const url=URL.createObjectURL(blob);
-const a=document.createElement('a');
-a.href=url;
-a.download='tokyo-trip-selected-pins.kml';
-document.body.appendChild(a);
-a.click();
-a.remove();
-setTimeout(()=>URL.revokeObjectURL(url),3000);
-
-$('#exportStatus').textContent=`Your KML file is ready with ${placemarks.length} pins.${failed?' '+failed+' locations could not be found.':''} Import it into Google My Maps.`;
-};
-
-$('#makeAppleLinks').onclick=()=>{
-const chosen=selectedStores();
-
-if(!chosen.length){
-$('#exportStatus').textContent='Select at least one shop first.';
-$('#appleLinks').innerHTML='';
-return;
-}
-
-$('#exportStatus').textContent=`Created ${chosen.length} individual Apple Maps links. Tap a shop below to open its location.`;
-
-$('#appleLinks').innerHTML=chosen.map(s=>{
-const query=s.name+' '+s.area+' Tokyo Japan';
-return `<a href="${appleMaps(query)}" target="_blank" rel="noopener">${esc(s.name)} · ${esc(s.area)} ↗</a>`;
-}).join('');
+$('#exportStatus').textContent=
+links.length
+? `Created ${links.length} Apple Maps links using shop-matched coordinates.${failed?' '+failed+' shops could not be matched to a storefront and were skipped.':''}`
+: 'No matching storefront listings were found. Try individual shop searches instead.';
 };
 
 $('#notesText').value=localStorage.getItem('tokyo-notes')||'';
